@@ -46,21 +46,36 @@ export function RenderedHtml({ html, className }: Props) {
         open(img);
       }
     };
+    // Like a native button: Enter opens on keydown, Space on keyup. Opening
+    // on Space's keydown would move focus to Close, and the keyup would then
+    // click it and shut the dialog straight away.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" && event.key !== " ") {
+      const img = zoomTarget(event.target);
+      if (img === null) {
         return;
       }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        open(img);
+      } else if (event.key === " ") {
+        // Keeps the page from scrolling.
+        event.preventDefault();
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
       const img = zoomTarget(event.target);
-      if (img !== null) {
+      if (img !== null && event.key === " ") {
         event.preventDefault();
         open(img);
       }
     };
     root.addEventListener("click", onClick);
     root.addEventListener("keydown", onKeyDown);
+    root.addEventListener("keyup", onKeyUp);
     return () => {
       root.removeEventListener("click", onClick);
       root.removeEventListener("keydown", onKeyDown);
+      root.removeEventListener("keyup", onKeyUp);
     };
   }, [html]);
 

@@ -44,8 +44,19 @@ describe("RenderedHtml image zoom", () => {
     expect(screen.getByRole("dialog")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
 
+    // Space opens on release, like a native button. Opening on keydown moves
+    // focus to Close, and the keyup then clicks it.
     fireEvent.keyDown(image, { key: " " });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyUp(image, { key: " " });
     expect(screen.getByRole("dialog")).not.toBeNull();
+  });
+
+  it("doesn't scroll the page when Space is pressed on an image", () => {
+    renderBody(diagram);
+    const image = screen.getByRole("button", { name: /^Enlarge image/ });
+
+    expect(fireEvent.keyDown(image, { key: " " })).toBe(false);
   });
 
   it("closes from the close button and returns focus to the image", () => {

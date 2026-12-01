@@ -151,6 +151,22 @@ test("an image in a post opens large on click and closes with Escape", async ({
   await expect(inline).toBeFocused();
 });
 
+for (const key of ["Enter", "Space"]) {
+  test(`${key} on a focused image opens it large`, async ({ page }) => {
+    await page.goto(`/posts/${CODE_POST.slug}`);
+    const inline = page.getByRole("button", {
+      name: `Enlarge image: ${FIXTURE_IMAGE_ALT}`,
+    });
+
+    await inline.focus();
+    await page.keyboard.press(key);
+
+    const dialog = page.getByRole("dialog", { name: "Enlarged image" });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByRole("button", { name: "Close" })).toBeFocused();
+  });
+}
+
 test("a heading links to itself", async ({ page }) => {
   await page.goto(`/posts/${CODE_POST.slug}`);
 
