@@ -22,6 +22,13 @@ function publishedAt(day: number): string {
   return new Date(Date.UTC(2020, 0, day, 12)).toISOString();
 }
 
+// A 1200x60 blue PNG as a data URL, which goldmark allows for images, so the
+// fixture needs no upload. CODE_POST shows it, for the image zoom spec. It's wider
+// than the post column, so its enlarged view is larger than the inline one.
+export const FIXTURE_IMAGE_ALT = "A blue test rectangle";
+export const FIXTURE_IMAGE_SRC =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABLAAAAA8CAIAAAD5ftQoAAABRElEQVR42u3XMQ0AAAgEsTeDMuRjAhkMNKmC2y7VAwAAwEORAAAAwBACAABgCAEAADCEAAAAGEIAAAAMIQAAAIYQAAAAQwgAAIAhBAAAwBACAABgCAEAADCEAAAAGEIAAAAMIQAAAIYQAAAAQwgAAIAhBAAAwBACAABgCAEAADCEAAAAGEIAAAAMIQAAAIYQAAAAQwgAAGAIAQAAMIQAAAAYQgAAAAwhAAAAhhAAAABDCAAAgCEEAADAEAIAAGAIAQAAMIQAAAAYQgAAAAwhAAAAhhAAAABDCAAAgCEEAADAEAIAAGAIAQAAMIQAAAAYQgAAAAwhAAAAhhAAAABDCAAAgCEEAAAwhCoAAAAYQgAAAAwhAAAAhhAAAABDCAAAgCEEAADAEAIAAGAIAQAAMIQAAAAYQgAAAAwhAAAAhhAAAIBLC4WLr5qgUaiaAAAAAElFTkSuQmCC";
+
 export const CODE_POST: FixturePost = {
   slug: "e2e-code-highlighting",
   title: "Highlighting Go code",
@@ -40,6 +47,8 @@ export const CODE_POST: FixturePost = {
     '\tfmt.Println("hello, e2e")',
     "}",
     "```",
+    "",
+    `![${FIXTURE_IMAGE_ALT}](${FIXTURE_IMAGE_SRC})`,
   ].join("\n"),
   published_at: publishedAt(14),
   tags: [FIXTURE_TAG, "Go"],

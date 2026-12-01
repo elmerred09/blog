@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   CODE_POST,
   DRAFT_POST,
+  FIXTURE_IMAGE_ALT,
   FIXTURE_TAG,
   PAGING_POSTS,
   PUBLISHED_FIXTURES,
@@ -127,6 +128,27 @@ test("a post page shows its metadata and highlighted code", async ({
   await expect(keyword).toBeVisible();
   const color = (el: Element) => getComputedStyle(el).color;
   expect(await keyword.evaluate(color)).not.toBe(await code.evaluate(color));
+});
+
+test("an image in a post opens large on click and closes with Escape", async ({
+  page,
+}) => {
+  await page.goto(`/posts/${CODE_POST.slug}`);
+  const inline = page.getByRole("button", {
+    name: `Enlarge image: ${FIXTURE_IMAGE_ALT}`,
+  });
+  const inlineWidth = (await inline.boundingBox())!.width;
+
+  await inline.click();
+  const dialog = page.getByRole("dialog", { name: "Enlarged image" });
+  await expect(dialog).toBeVisible();
+  const large = dialog.getByRole("img", { name: FIXTURE_IMAGE_ALT });
+  await expect(large).toBeVisible();
+  expect((await large.boundingBox())!.width).toBeGreaterThan(inlineWidth);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(inline).toBeFocused();
 });
 
 test("a heading links to itself", async ({ page }) => {
