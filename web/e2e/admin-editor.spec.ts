@@ -289,11 +289,24 @@ test("the toolbar stays in view at the end of a long post", async ({
   // Click into the line and select it with the keyboard. selectText()
   // focuses the editor first, which scrolls the page up to its top.
   await last.click({ position: { x: 2, y: 2 } });
+  const box = (await bold.boundingBox())!;
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
+  // ProseMirror takes in a selection the browser makes on selectionchange,
+  // which fires asynchronously. On a busy CI runner a click right after
+  // Shift+End beat it, and Bold applied to an empty selection. So wait for
+  // the editor's own selection (Tiptap puts the editor on its element).
+  await page.waitForFunction(() => {
+    const body = document.querySelector<
+      HTMLElement & {
+        editor?: { state: { selection: { from: number; to: number } } };
+      }
+    >('[aria-label="Body"]');
+    const selection = body?.editor?.state.selection;
+    return selection !== undefined && selection.to > selection.from;
+  });
   // A mouse click where the button is on screen, as a person clicks it.
   // Locator.click() scrolls a sticky element to its place in the page first.
-  const box = (await bold.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(
     page.getByRole("textbox", { name: "Body" }).locator("strong"),
@@ -316,4 +329,30 @@ test("the toolbar stays in view at the end of a long post", async ({
     );
     expect(lineTop).toBeGreaterThanOrEqual(barBottom);
   }
+});
+
+test("inline code in the editor has a background and no backticks", async ({
+  page,
+  request,
+}, testInfo) => {
+  const slug = uniqueSlug(testInfo, "inline-code");
+  const post = await createPost(request, env, {
+    slug,
+    title: `Inline code ${slug}`,
+    summary: "Inline code in the editor.",
+    body_md: "Call `includes(:posts)` first.",
+    published_at: null,
+    tags: [],
+  });
+
+  await openEditor(page, `/admin/posts/${post.id}`);
+  const inline = page
+    .getByRole("textbox", { name: "Body" })
+    .locator("code", { hasText: "includes(:posts)" });
+  const style = await inline.evaluate((el) => ({
+    before: getComputedStyle(el, "::before").content,
+    background: getComputedStyle(el).backgroundColor,
+  }));
+  expect(style.before).toBe("none");
+  expect(style.background).not.toBe("rgba(0, 0, 0, 0)");
 });

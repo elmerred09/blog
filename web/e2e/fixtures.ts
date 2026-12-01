@@ -38,6 +38,8 @@ export const CODE_POST: FixturePost = {
     "",
     "## Running it",
     "",
+    "Save it as `main.go`, then run it:",
+    "",
     "```go",
     "package main",
     "",
