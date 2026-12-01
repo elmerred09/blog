@@ -38,12 +38,26 @@ test("an uploaded image goes to the store and into the published post", async ({
   await expect(page.getByText(/^Upload failed/)).toHaveCount(0);
   const src = (await image.getAttribute("src"))!;
 
+  // The new image is selected, with its alt text ready to edit. Clicking
+  // away hides the field; clicking the image again brings it back.
+  const alt = page.getByRole("textbox", { name: "Alt text" });
+  await expect(alt).toHaveValue("e2e pixel");
+  // Key by key, so each keystroke is its own edit: the field must stay open
+  // between them.
+  await alt.clear();
+  await alt.pressSequentially("A single test pixel");
+  await expect(image).toHaveAttribute("alt", "A single test pixel");
+  await body.getByText("An image:").click();
+  await expect(alt).toBeHidden();
+  await image.click();
+  await expect(alt).toHaveValue("A single test pixel");
+
   await page.getByRole("radio", { name: "Publish now" }).check();
   await save(page, "published");
 
   await page.goto(`/posts/${slug}`);
   const published = page.getByRole("article").locator(`img[src="${src}"]`);
-  await expect(published).toHaveAttribute("alt", "e2e pixel");
+  await expect(published).toHaveAttribute("alt", "A single test pixel");
   await expect
     .poll(() => published.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(1);

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Editor as TiptapEditor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
@@ -48,14 +49,20 @@ export function Editor({ markdown, onChange, upload }: Props) {
         type: "image",
         attrs: { src: result.url, alt: altFromFileName(file.name) },
       };
+      // A selected image (the one just uploaded, say) stays, and the new one
+      // goes after it: insertContent would replace the selection.
+      const { selection } = editor.state;
+      const at =
+        pos ?? (selection instanceof NodeSelection ? selection.to : undefined);
       const chain = editor.chain().focus();
-      if (pos === undefined) {
+      if (at === undefined) {
         chain.insertContent(image).run();
       } else {
         chain
-          .insertContentAt(Math.min(pos, editor.state.doc.content.size), image)
+          .insertContentAt(Math.min(at, editor.state.doc.content.size), image)
           .run();
       }
+      selectImage(editor, result.url);
     }
   }
 
@@ -151,6 +158,22 @@ export function Editor({ markdown, onChange, upload }: Props) {
   );
 }
 
+// Selects the image with this src, so the toolbar shows its alt text, which
+// starts as the file name and is worth replacing. Each upload has a unique
+// URL, so the src finds the image just inserted.
+function selectImage(editor: TiptapEditor, src: string) {
+  let at: number | null = null;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "image" && node.attrs.src === src) {
+      at = pos;
+    }
+    return at === null;
+  });
+  if (at !== null) {
+    editor.chain().focus().setNodeSelection(at).run();
+  }
+}
+
 function EditorFrame({
   toolbar,
   children,
@@ -192,6 +215,8 @@ function Toolbar({
       codeBlock: e.isActive("codeBlock"),
       language: String(e.getAttributes("codeBlock").language ?? ""),
       table: e.isActive("table"),
+      image: e.isActive("image"),
+      alt: String(e.getAttributes("image").alt ?? ""),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
@@ -355,6 +380,20 @@ function Toolbar({
       <Button label="Image" onClick={() => fileInput.current?.click()}>
         Image
       </Button>
+      {state.image && (
+        <input
+          aria-label="Alt text"
+          placeholder="Describe the image for screen readers"
+          value={state.alt}
+          onChange={(event) =>
+            editor
+              .chain()
+              .updateAttributes("image", { alt: event.target.value })
+              .run()
+          }
+          className="w-80 max-w-full rounded border border-zinc-300 px-1.5 py-0.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        />
+      )}
       <input
         ref={fileInput}
         type="file"
