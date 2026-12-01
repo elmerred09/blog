@@ -68,6 +68,20 @@ describe("toolbar markdown", () => {
     );
   });
 
+  it("keeps alt text with brackets and parentheses through markdown", () => {
+    const e = load("");
+    e.commands.setImage({
+      src: "http://s3.test/blog/images/abc.png",
+      alt: "plan [v2] (draft)",
+    });
+
+    const again = load(e.getMarkdown());
+    expect(again.getJSON().content?.[0]).toMatchObject({
+      type: "image",
+      attrs: { alt: "plan [v2] (draft)" },
+    });
+  });
+
   it("writes a table as GFM", () => {
     const e = load("");
     e.commands.insertTable({ rows: 2, cols: 2, withHeaderRow: true });

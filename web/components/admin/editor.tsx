@@ -56,6 +56,7 @@ export function Editor({ markdown, onChange, upload }: Props) {
           .insertContentAt(Math.min(pos, editor.state.doc.content.size), image)
           .run();
       }
+      selectImage(editor, result.url);
     }
   }
 
@@ -151,6 +152,22 @@ export function Editor({ markdown, onChange, upload }: Props) {
   );
 }
 
+// Selects the image with this src, so the toolbar shows its alt text, which
+// starts as the file name and is worth replacing. Each upload has a unique
+// URL, so the src finds the image just inserted.
+function selectImage(editor: TiptapEditor, src: string) {
+  let at: number | null = null;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "image" && node.attrs.src === src) {
+      at = pos;
+    }
+    return at === null;
+  });
+  if (at !== null) {
+    editor.chain().focus().setNodeSelection(at).run();
+  }
+}
+
 function EditorFrame({
   toolbar,
   children,
@@ -192,6 +209,8 @@ function Toolbar({
       codeBlock: e.isActive("codeBlock"),
       language: String(e.getAttributes("codeBlock").language ?? ""),
       table: e.isActive("table"),
+      image: e.isActive("image"),
+      alt: String(e.getAttributes("image").alt ?? ""),
       canUndo: e.can().undo(),
       canRedo: e.can().redo(),
     }),
@@ -355,6 +374,20 @@ function Toolbar({
       <Button label="Image" onClick={() => fileInput.current?.click()}>
         Image
       </Button>
+      {state.image && (
+        <input
+          aria-label="Alt text"
+          placeholder="Describe the image for screen readers"
+          value={state.alt}
+          onChange={(event) =>
+            editor
+              .chain()
+              .updateAttributes("image", { alt: event.target.value })
+              .run()
+          }
+          className="w-80 max-w-full rounded border border-zinc-300 px-1.5 py-0.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        />
+      )}
       <input
         ref={fileInput}
         type="file"

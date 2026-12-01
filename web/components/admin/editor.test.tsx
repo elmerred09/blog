@@ -190,6 +190,33 @@ describe("Editor", () => {
     );
   });
 
+  it("selects an uploaded image so its alt text can be edited", async () => {
+    const { onChange } = await setup("");
+
+    expect(screen.queryByRole("textbox", { name: "Alt text" })).toBeNull();
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Upload image"), {
+        target: { files: [png()] },
+      });
+    });
+
+    const alt = await screen.findByRole("textbox", { name: "Alt text" });
+    expect(alt).toHaveProperty("value", "query plan");
+    fireEvent.change(alt, {
+      target: { value: "Query plan for the posts index" },
+    });
+
+    expect(lastMarkdown(onChange)).toBe(
+      "![Query plan for the posts index](http://s3.test/blog/images/abc.png)",
+    );
+  });
+
+  it("shows no alt text field when no image is selected", async () => {
+    await setup("text\n\n![query plan](http://s3.test/blog/images/abc.png)");
+
+    expect(screen.queryByRole("textbox", { name: "Alt text" })).toBeNull();
+  });
+
   it("uploads a pasted image", async () => {
     const upload = vi.fn(async () => ({
       ok: true as const,
