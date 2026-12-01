@@ -257,3 +257,63 @@ test("saving over a newer save shows the conflict", async ({
   ).toBeVisible();
   await expect(other.getByRole("status")).toHaveCount(0);
 });
+
+test("the toolbar stays in view at the end of a long post", async ({
+  page,
+  request,
+}, testInfo) => {
+  const slug = uniqueSlug(testInfo, "long");
+  const paragraphs = Array.from(
+    { length: 80 },
+    (_, i) => `Paragraph ${i + 1} of a long post.`,
+  );
+  const post = await createPost(request, env, {
+    slug,
+    title: `Long ${slug}`,
+    summary: "A long post for the sticky toolbar.",
+    body_md: paragraphs.join("\n\n"),
+    published_at: null,
+    tags: [],
+  });
+
+  await openEditor(page, `/admin/posts/${post.id}`);
+  const last = page
+    .getByRole("textbox", { name: "Body" })
+    .getByText("Paragraph 80 of a long post.");
+  await last.scrollIntoViewIfNeeded();
+  const scrolled = await page.evaluate(() => window.scrollY);
+  expect(scrolled).toBeGreaterThan(1000);
+
+  const bold = page.getByRole("button", { name: "Bold", exact: true });
+  await expect(bold).toBeInViewport();
+  // Click into the line and select it with the keyboard. selectText()
+  // focuses the editor first, which scrolls the page up to its top.
+  await last.click({ position: { x: 2, y: 2 } });
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Shift+End");
+  // A mouse click where the button is on screen, as a person clicks it.
+  // Locator.click() scrolls a sticky element to its place in the page first.
+  const box = (await bold.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(
+    page.getByRole("textbox", { name: "Body" }).locator("strong"),
+  ).toHaveCount(1);
+  // Using the toolbar didn't need a scroll back up.
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+
+  // Moving up line by line scrolls each line into view below the toolbar,
+  // not under it.
+  const barBottom = await bold.evaluate(
+    (button) => button.parentElement!.getBoundingClientRect().bottom,
+  );
+  for (let i = 0; i < 30; i++) {
+    await page.keyboard.press("ArrowUp");
+    const lineTop = await page.evaluate(
+      () =>
+        getSelection()!
+          .anchorNode!.parentElement!.closest("p")!
+          .getBoundingClientRect().top,
+    );
+    expect(lineTop).toBeGreaterThanOrEqual(barBottom);
+  }
+});

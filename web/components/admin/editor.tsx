@@ -3,7 +3,13 @@
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { editorExtensions } from "@/lib/admin/editor-extensions";
 import { altFromFileName, type UploadResult } from "@/lib/admin/upload";
@@ -117,12 +123,20 @@ export function Editor({ markdown, onChange, upload }: Props) {
     onUpdate: ({ editor }) => onChange(editor.getMarkdown()),
   });
 
+  const toolbar = useRef<HTMLDivElement>(null);
+  useToolbarClearance(editor, toolbar);
+
   if (!editor) {
-    return <EditorFrame toolbar={null}>{null}</EditorFrame>;
+    return (
+      <EditorFrame toolbarRef={toolbar} toolbar={null}>
+        {null}
+      </EditorFrame>
+    );
   }
 
   return (
     <EditorFrame
+      toolbarRef={toolbar}
       toolbar={
         <Toolbar
           editor={editor}
@@ -174,16 +188,56 @@ function selectImage(editor: TiptapEditor, src: string) {
   }
 }
 
+// Keeps lines scrolled into view below the sticky toolbar rather than under
+// it, at the toolbar's current height (it wraps on narrow screens and grows
+// with the alt text or language field). The browser moves the cursor itself
+// for arrow keys and clicks, and keeps clear of the page's scroll-padding;
+// ProseMirror scrolls for its own edits (typing, undo) by its scroll margin
+// and threshold, and doesn't read scroll-padding.
+function useToolbarClearance(
+  editor: TiptapEditor | null,
+  toolbar: RefObject<HTMLDivElement | null>,
+) {
+  useEffect(() => {
+    const bar = toolbar.current;
+    if (!editor || !bar || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const root = document.documentElement;
+    const before = root.style.scrollPaddingTop;
+    const observer = new ResizeObserver(() => {
+      const top = bar.offsetHeight + 8;
+      root.style.scrollPaddingTop = `${top}px`;
+      if (!editor.isDestroyed) {
+        // ProseMirror's default is 5 on every side.
+        const margin = { top, bottom: 5, left: 5, right: 5 };
+        editor.view.setProps({ scrollMargin: margin, scrollThreshold: margin });
+      }
+    });
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.scrollPaddingTop = before;
+    };
+  }, [editor, toolbar]);
+}
+
 function EditorFrame({
+  toolbarRef,
   toolbar,
   children,
 }: {
+  toolbarRef: RefObject<HTMLDivElement | null>;
   toolbar: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="rounded border border-zinc-300 dark:border-zinc-700">
-      <div className="flex min-h-10 flex-wrap items-center gap-1 border-b border-zinc-200 px-2 py-1 dark:border-zinc-800">
+      {/* Sticky, so a long post's toolbar stays in view while scrolling. */}
+      <div
+        ref={toolbarRef}
+        className="sticky top-0 z-10 flex min-h-10 flex-wrap items-center gap-1 rounded-t border-b border-zinc-200 bg-background px-2 py-1 dark:border-zinc-800"
+      >
         {toolbar}
       </div>
       {children}
