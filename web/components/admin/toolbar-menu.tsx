@@ -114,6 +114,10 @@ export function ToolbarMenu({
       setOpen(false);
       trigger.current?.focus();
     } else if (event.key === "Tab") {
+      // Tab's default action runs after this handler, from wherever focus
+      // is then. Closing removes the focused item, which would leave focus
+      // on <body>; from the button, Tab and Shift+Tab move to its neighbors.
+      trigger.current?.focus();
       setOpen(false);
     }
   }

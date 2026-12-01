@@ -359,6 +359,16 @@ test("the toolbar menus set a heading and insert a divider", async ({
   await expect(page.getByRole("menu")).toHaveCount(0);
   await expect(textStyle).toBeFocused();
 
+  // Tab closes a menu and moves on to the next control, not back to the
+  // top of the page.
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Bold", exact: true }),
+  ).toBeFocused();
+
   // With the mouse, typing carries on in the editor afterwards.
   await body.getByText("A section").click();
   await page.keyboard.press("End");

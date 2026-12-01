@@ -106,6 +106,21 @@ describe("ToolbarMenu", () => {
     expect(picked).toEqual([]);
   });
 
+  it("closes on Tab from its button, so Tab moves on to the next control", () => {
+    const { trigger } = setup();
+
+    fireEvent.click(trigger);
+    // The browser moves focus after keydown, from wherever focus is then.
+    // Left on the removed item, it would restart from the top of the page.
+    const notPrevented = fireEvent.keyDown(document.activeElement!, {
+      key: "Tab",
+    });
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(notPrevented).toBe(true);
+  });
+
   it("closes on a click outside it", () => {
     const { trigger } = setup();
 
