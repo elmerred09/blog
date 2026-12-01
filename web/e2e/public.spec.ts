@@ -167,6 +167,27 @@ for (const key of ["Enter", "Space"]) {
   });
 }
 
+test("inline code has a background and no backticks", async ({ page }) => {
+  await page.goto(`/posts/${CODE_POST.slug}`);
+
+  const inline = page.locator("article p code", { hasText: "main.go" });
+  await expect(inline).toHaveText("main.go");
+  const style = await inline.evaluate((el) => ({
+    before: getComputedStyle(el, "::before").content,
+    after: getComputedStyle(el, "::after").content,
+    background: getComputedStyle(el).backgroundColor,
+  }));
+  expect(style.before).toBe("none");
+  expect(style.after).toBe("none");
+  expect(style.background).not.toBe("rgba(0, 0, 0, 0)");
+
+  // A code block keeps its own look: no inline box around its code.
+  const block = await page
+    .locator("pre.chroma code")
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(block).toBe("rgba(0, 0, 0, 0)");
+});
+
 test("a heading links to itself", async ({ page }) => {
   await page.goto(`/posts/${CODE_POST.slug}`);
 

@@ -317,3 +317,29 @@ test("the toolbar stays in view at the end of a long post", async ({
     expect(lineTop).toBeGreaterThanOrEqual(barBottom);
   }
 });
+
+test("inline code in the editor has a background and no backticks", async ({
+  page,
+  request,
+}, testInfo) => {
+  const slug = uniqueSlug(testInfo, "inline-code");
+  const post = await createPost(request, env, {
+    slug,
+    title: `Inline code ${slug}`,
+    summary: "Inline code in the editor.",
+    body_md: "Call `includes(:posts)` first.",
+    published_at: null,
+    tags: [],
+  });
+
+  await openEditor(page, `/admin/posts/${post.id}`);
+  const inline = page
+    .getByRole("textbox", { name: "Body" })
+    .locator("code", { hasText: "includes(:posts)" });
+  const style = await inline.evaluate((el) => ({
+    before: getComputedStyle(el, "::before").content,
+    background: getComputedStyle(el).backgroundColor,
+  }));
+  expect(style.before).toBe("none");
+  expect(style.background).not.toBe("rgba(0, 0, 0, 0)");
+});
