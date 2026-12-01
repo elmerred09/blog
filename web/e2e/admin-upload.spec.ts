@@ -42,7 +42,10 @@ test("an uploaded image goes to the store and into the published post", async ({
   // away hides the field; clicking the image again brings it back.
   const alt = page.getByRole("textbox", { name: "Alt text" });
   await expect(alt).toHaveValue("e2e pixel");
-  await alt.fill("A single test pixel");
+  // Key by key, so each keystroke is its own edit: the field must stay open
+  // between them.
+  await alt.clear();
+  await alt.pressSequentially("A single test pixel");
   await expect(image).toHaveAttribute("alt", "A single test pixel");
   await body.getByText("An image:").click();
   await expect(alt).toBeHidden();

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Editor as TiptapEditor } from "@tiptap/core";
+import { NodeSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
@@ -48,12 +49,17 @@ export function Editor({ markdown, onChange, upload }: Props) {
         type: "image",
         attrs: { src: result.url, alt: altFromFileName(file.name) },
       };
+      // A selected image (the one just uploaded, say) stays, and the new one
+      // goes after it: insertContent would replace the selection.
+      const { selection } = editor.state;
+      const at =
+        pos ?? (selection instanceof NodeSelection ? selection.to : undefined);
       const chain = editor.chain().focus();
-      if (pos === undefined) {
+      if (at === undefined) {
         chain.insertContent(image).run();
       } else {
         chain
-          .insertContentAt(Math.min(pos, editor.state.doc.content.size), image)
+          .insertContentAt(Math.min(at, editor.state.doc.content.size), image)
           .run();
       }
       selectImage(editor, result.url);

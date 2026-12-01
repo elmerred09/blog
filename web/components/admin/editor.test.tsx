@@ -211,6 +211,59 @@ describe("Editor", () => {
     );
   });
 
+  it("keeps the alt text field open while typing, among other content", async () => {
+    const { onChange } = await setup("Before\n\nAfter");
+
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Upload image"), {
+        target: { files: [png()] },
+      });
+    });
+
+    // One change per keystroke, as typing sends.
+    for (const value of ["Q", "Qu", "Que"]) {
+      const alt = await screen.findByRole("textbox", { name: "Alt text" });
+      fireEvent.change(alt, { target: { value } });
+    }
+
+    expect(screen.getByRole("textbox", { name: "Alt text" })).toHaveProperty(
+      "value",
+      "Que",
+    );
+    expect(lastMarkdown(onChange)).toContain(
+      "![Que](http://s3.test/blog/images/abc.png)",
+    );
+  });
+
+  it("inserts every image of a multi-file upload, none replacing another", async () => {
+    let n = 0;
+    const { onChange } = await setup("Before", async () => ({
+      ok: true,
+      url: `http://s3.test/blog/images/${++n}.png`,
+    }));
+
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Upload image"), {
+        target: { files: [png("one.png"), png("two.png")] },
+      });
+    });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Upload image"), {
+        target: { files: [png("three.png")] },
+      });
+    });
+
+    const md = lastMarkdown(onChange);
+    expect(md).toContain("Before");
+    for (const [alt, i] of [
+      ["one", 1],
+      ["two", 2],
+      ["three", 3],
+    ] as const) {
+      expect(md).toContain(`![${alt}](http://s3.test/blog/images/${i}.png)`);
+    }
+  });
+
   it("shows no alt text field when no image is selected", async () => {
     await setup("text\n\n![query plan](http://s3.test/blog/images/abc.png)");
 
