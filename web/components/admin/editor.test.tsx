@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { Activity, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -30,6 +31,14 @@ async function setup(
   // The editor mounts after the first render (immediatelyRender: false).
   const body = await screen.findByRole("textbox", { name: "Body" });
   return { onChange, upload, body };
+}
+
+// Opens a toolbar menu and clicks one of its items.
+function choose(menu: string, item: string) {
+  fireEvent.click(screen.getByRole("button", { name: menu }));
+  const menuEl = screen.getByRole("menu", { name: menu });
+  // Items are menuitem, menuitemradio or menuitemcheckbox; each is labelled.
+  fireEvent.click(within(menuEl).getByLabelText(item));
 }
 
 function lastMarkdown(onChange: ReturnType<typeof vi.fn>): string {
@@ -71,28 +80,40 @@ describe("Editor", () => {
     expect(body.querySelector("strong")?.textContent).toBe("bold");
   });
 
-  it("has a button for each toolbar feature", async () => {
+  it("reaches each toolbar feature from a button or a menu", async () => {
     await setup();
 
     for (const name of [
       "Bold",
       "Italic",
-      "Strikethrough",
       "Inline code",
-      "Heading 2",
-      "Heading 3",
       "Bullet list",
       "Numbered list",
-      "Quote",
       "Link",
-      "Code block",
-      "Table",
       "Image",
       "Undo",
       "Redo",
     ]) {
       expect(screen.getByRole("button", { name })).toBeDefined();
     }
+    const menus: Record<string, string[]> = {
+      "Text style": ["Normal text", "Heading 2", "Heading 3", "Heading 4"],
+      "More formatting": ["Strikethrough", "Clear formatting"],
+      Insert: ["Code block", "Table", "Quote", "Divider"],
+    };
+    for (const [menu, items] of Object.entries(menus)) {
+      fireEvent.click(screen.getByRole("button", { name: menu }));
+      const menuEl = screen.getByRole("menu", { name: menu });
+      expect(
+        [...menuEl.querySelectorAll("[role^=menuitem]")].map((item) =>
+          item.getAttribute("aria-label"),
+        ),
+      ).toEqual(items);
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    }
+    // Headings and inserts live in menus, not as buttons of their own.
+    expect(screen.queryByRole("button", { name: "Heading 2" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Code block" })).toBeNull();
   });
 
   it("keeps edits when the route is hidden and shown again", async () => {
@@ -103,7 +124,7 @@ describe("Editor", () => {
     render(<Hideable markdown={markdown} onChange={onChange} />);
 
     await screen.findByRole("textbox", { name: "Body" });
-    fireEvent.click(screen.getByRole("button", { name: "Heading 2" }));
+    choose("Text style", "Heading 2");
     expect(markdown.current.trim()).toBe("## Hello");
 
     fireEvent.click(screen.getByRole("button", { name: "Hide" }));
@@ -120,14 +141,65 @@ describe("Editor", () => {
   it("reports markdown after a toolbar change", async () => {
     const { onChange } = await setup();
 
-    fireEvent.click(screen.getByRole("button", { name: "Heading 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Bullet list" }));
 
-    expect(lastMarkdown(onChange)).toBe("## text");
+    expect(lastMarkdown(onChange)).toBe("- text");
     expect(
       screen
-        .getByRole("button", { name: "Heading 2" })
+        .getByRole("button", { name: "Bullet list" })
         .getAttribute("aria-pressed"),
     ).toBe("true");
+  });
+
+  it("sets the text style from one menu that shows the current style", async () => {
+    const { onChange } = await setup();
+    const textStyle = screen.getByRole("button", { name: "Text style" });
+    expect(textStyle.textContent).toContain("Normal text");
+
+    choose("Text style", "Heading 3");
+    expect(lastMarkdown(onChange)).toBe("### text");
+    expect(textStyle.textContent).toContain("Heading 3");
+
+    fireEvent.click(textStyle);
+    expect(
+      screen
+        .getByRole("menuitemradio", { name: "Heading 3" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Heading 4" }));
+    expect(lastMarkdown(onChange)).toBe("#### text");
+
+    choose("Text style", "Normal text");
+    expect(lastMarkdown(onChange)).toBe("text");
+    expect(textStyle.textContent).toContain("Normal text");
+  });
+
+  it("strikes through and clears formatting from the More formatting menu", async () => {
+    const { onChange, body } = await setup("**text**");
+    fireEvent.keyDown(body, { key: "a", ctrlKey: true });
+
+    choose("More formatting", "Strikethrough");
+    expect(lastMarkdown(onChange)).toBe("**~~text~~**");
+    fireEvent.click(screen.getByRole("button", { name: "More formatting" }));
+    expect(
+      screen
+        .getByRole("menuitemcheckbox", { name: "Strikethrough" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Clear formatting" }));
+
+    expect(lastMarkdown(onChange)).toBe("text");
+  });
+
+  it("inserts a divider and a quote from the Insert menu", async () => {
+    const { onChange } = await setup();
+
+    choose("Insert", "Quote");
+    expect(lastMarkdown(onChange)).toBe("> text");
+    choose("Insert", "Quote");
+    // At the cursor, which is at the start of the line.
+    choose("Insert", "Divider");
+    expect(lastMarkdown(onChange)).toBe("---\n\ntext");
   });
 
   it("keeps a toolbar press from taking focus", async () => {
@@ -135,7 +207,7 @@ describe("Editor", () => {
 
     // fireEvent returns false when the handler calls preventDefault.
     expect(
-      fireEvent.mouseDown(screen.getByRole("button", { name: "Code block" })),
+      fireEvent.mouseDown(screen.getByRole("button", { name: "Bold" })),
     ).toBe(false);
   });
 
@@ -150,7 +222,7 @@ describe("Editor", () => {
   it("sets a code block's language", async () => {
     const { onChange } = await setup();
 
-    fireEvent.click(screen.getByRole("button", { name: "Code block" }));
+    choose("Insert", "Code block");
     fireEvent.change(screen.getByRole("textbox", { name: "Code language" }), {
       target: { value: "go" },
     });
@@ -162,7 +234,7 @@ describe("Editor", () => {
     await setup("");
 
     expect(screen.queryByRole("button", { name: "Add row" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    choose("Insert", "Table");
 
     expect(screen.getByRole("button", { name: "Add row" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Delete table" })).toBeDefined();
