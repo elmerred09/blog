@@ -414,3 +414,42 @@ test("inline code in the editor has a background and no backticks", async ({
   expect(style.before).toBe("none");
   expect(style.background).not.toBe("rgba(0, 0, 0, 0)");
 });
+
+test("Tab indents code in a code block, and Escape then Tab moves on", async ({
+  page,
+}, testInfo) => {
+  const slug = uniqueSlug(testInfo, "code-tab");
+  await openEditor(page, "/admin/posts/new");
+  await fillPost(page, { title: `Code tab ${slug}`, slug, body: "Code:" });
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Insert" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Code block" }).click();
+  await page.getByRole("textbox", { name: "Code language" }).fill("go");
+  const body = page.getByRole("textbox", { name: "Body" });
+  const block = body.locator("pre");
+  await block.click();
+
+  await page.keyboard.type("func main() {");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type('fmt.Println("hi")');
+  // Enter keeps the tab; Shift+Tab takes it back off for the brace.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("}");
+  const code = 'func main() {\n\tfmt.Println("hi")\n}';
+  await expect(block).toHaveText(code);
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("combobox", { name: "Tags" })).toBeFocused();
+
+  await page.getByRole("radio", { name: "Publish now" }).check();
+  await save(page, "published");
+  await page.goto(`/posts/${slug}`);
+  const published = page.getByRole("article").locator("pre.chroma");
+  await expect(published).toHaveText(code);
+  expect(await published.evaluate((el) => getComputedStyle(el).tabSize)).toBe(
+    "4",
+  );
+});
