@@ -175,6 +175,12 @@ body {
   opacity: 1;
 }
 
+/* Browsers show a tab as eight spaces; four suits Go, which gofmt
+   indents with tabs. The editor body is .prose too. */
+.prose pre {
+  tab-size: 4;
+}
+
 /* Inline code: a light box instead of typography's backticks, which it adds
    with ::before and ::after (the HTML has none). The box matches the code
    block's #f7f7f7. Code inside a pre keeps the block's own look. */

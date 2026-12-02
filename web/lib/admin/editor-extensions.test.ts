@@ -145,3 +145,82 @@ describe("loading markdown", () => {
     expect(load(code).getMarkdown().trim()).toBe(code);
   });
 });
+
+// Sends a key through the editor's handlers, as a real keydown would;
+// returns whether one of them took it (and so stopped the browser's own).
+function press(e: Editor, key: string, shiftKey = false): boolean {
+  const event = new KeyboardEvent("keydown", { key, shiftKey });
+  return Boolean(
+    e.view.someProp("handleKeyDown", (handle) => handle(e.view, event)),
+  );
+}
+
+// The code block's text starts at position 1, so offset n is position n + 1.
+function codeAt(markdown: string, offset: number, end = offset): Editor {
+  const e = load(markdown);
+  e.commands.setTextSelection({ from: offset + 1, to: end + 1 });
+  return e;
+}
+
+describe("code block keys", () => {
+  it("indents with Tab, in the block's own unit, instead of leaving", () => {
+    const e = codeAt("```go\nfunc f() {\n```", 10);
+
+    expect(press(e, "Enter")).toBe(true);
+    expect(press(e, "Tab")).toBe(true);
+    e.commands.insertContent("return");
+
+    expect(e.getMarkdown().trim()).toBe("```go\nfunc f() {\n\treturn\n```");
+  });
+
+  it("keeps the line's indentation on Enter", () => {
+    const e = codeAt("```python\ndef f():\n    x = 1\n```", 18);
+
+    press(e, "Enter");
+    e.commands.insertContent("y = 2");
+
+    expect(e.getMarkdown().trim()).toBe(
+      "```python\ndef f():\n    x = 1\n    y = 2\n```",
+    );
+  });
+
+  it("indents and outdents selected lines, keeping them selected", () => {
+    const e = codeAt("```sql\nSELECT a\nFROM t\n```", 0, 15);
+
+    press(e, "Tab");
+    press(e, "Tab");
+    press(e, "Tab", true);
+
+    expect(e.getMarkdown().trim()).toBe(
+      "```sql\n    SELECT a\n    FROM t\n```",
+    );
+  });
+
+  it("lets Tab leave the block after Escape, for keyboard users", () => {
+    const e = codeAt("```go\nx\n```", 1);
+
+    press(e, "Escape");
+    expect(press(e, "Tab")).toBe(false);
+    // Only the one Tab right after Escape.
+    expect(press(e, "Tab")).toBe(true);
+  });
+
+  it("leaves Tab alone outside a code block", () => {
+    const e = load("text");
+    e.commands.setTextSelection(2);
+
+    expect(press(e, "Tab")).toBe(false);
+    expect(e.getMarkdown().trim()).toBe("text");
+  });
+
+  it("still leaves the block on a third Enter at its end", () => {
+    const e = codeAt("```go\nx\n```", 1);
+
+    press(e, "Enter");
+    press(e, "Enter");
+    press(e, "Enter");
+    e.commands.insertContent("After");
+
+    expect(e.getMarkdown().trim()).toBe("```go\nx\n```\n\nAfter");
+  });
+});
