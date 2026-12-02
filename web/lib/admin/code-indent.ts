@@ -97,34 +97,46 @@ export function newlineIndent(code: string, pos: number): string {
 
 const key = new PluginKey<{ escaped: boolean }>("codeIndent");
 
-function handleKeyDown(view: EditorView, event: KeyboardEvent): boolean {
+// Whether the selection is inside one code block, and the key is plain
+// (no Alt, Ctrl or Meta, whose combinations stay the browser's).
+function inCodeBlock(view: EditorView, event: KeyboardEvent): boolean {
+  const { $from, $to } = view.state.selection;
+  return (
+    $from.parent.type.name === "codeBlock" &&
+    $to.parent === $from.parent &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey
+  );
+}
+
+// Runs before every keymap. Escape in a code block arms the way out; the
+// next key disarms it, and if that key is Tab, returning true here stops
+// ProseMirror from passing it to any keymap (a list item's Tab would nest
+// the item) without preventing the browser's own Tab, which moves focus on.
+function escapeThenTab(view: EditorView, event: KeyboardEvent): boolean {
   const escaped = key.getState(view.state)?.escaped ?? false;
+  if (event.key === "Escape") {
+    const arm = inCodeBlock(view, event);
+    if (arm !== escaped) {
+      view.dispatch(view.state.tr.setMeta(key, { escaped: arm }));
+    }
+    return false;
+  }
+  if (!escaped) {
+    return false;
+  }
+  view.dispatch(view.state.tr.setMeta(key, { escaped: false }));
+  return event.key === "Tab";
+}
+
+function handleKeyDown(view: EditorView, event: KeyboardEvent): boolean {
+  if (!inCodeBlock(view, event)) {
+    return false;
+  }
   const { state } = view;
   const { $from, from, to } = state.selection;
   const block = $from.parent;
-  const inCode =
-    block.type.name === "codeBlock" &&
-    state.selection.$to.parent === block &&
-    !event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey;
-
-  if (event.key === "Escape") {
-    if (inCode !== escaped) {
-      view.dispatch(state.tr.setMeta(key, { escaped: inCode }));
-    }
-    return false;
-  }
-  if (escaped) {
-    view.dispatch(state.tr.setMeta(key, { escaped: false }));
-    if (event.key === "Tab") {
-      // The browser's own Tab: on to the next field.
-      return false;
-    }
-  }
-  if (!inCode) {
-    return false;
-  }
 
   const code = block.textContent;
   const start = $from.start();
@@ -176,7 +188,7 @@ export const CodeIndent = Extension.create({
           init: () => ({ escaped: false }),
           apply: (tr, value) => tr.getMeta(key) ?? value,
         },
-        props: { handleKeyDown },
+        props: { handleDOMEvents: { keydown: escapeThenTab }, handleKeyDown },
       }),
     ];
   },

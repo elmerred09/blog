@@ -146,13 +146,18 @@ describe("loading markdown", () => {
   });
 });
 
-// Sends a key through the editor's handlers, as a real keydown would;
-// returns whether one of them took it (and so stopped the browser's own).
+// Fires a real keydown at the editor, so it goes through every handler and
+// keymap as typing does; returns whether one of them stopped the browser's
+// own action (for Tab, moving focus to the next field).
 function press(e: Editor, key: string, shiftKey = false): boolean {
-  const event = new KeyboardEvent("keydown", { key, shiftKey });
-  return Boolean(
-    e.view.someProp("handleKeyDown", (handle) => handle(e.view, event)),
-  );
+  const event = new KeyboardEvent("keydown", {
+    key,
+    shiftKey,
+    bubbles: true,
+    cancelable: true,
+  });
+  e.view.dom.dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 // The code block's text starts at position 1, so offset n is position n + 1.
@@ -203,6 +208,24 @@ describe("code block keys", () => {
     expect(press(e, "Tab")).toBe(false);
     // Only the one Tab right after Escape.
     expect(press(e, "Tab")).toBe(true);
+  });
+
+  it("lets Tab leave after Escape inside a list item that could nest", () => {
+    const markdown = "- one\n- two\n\n  ```go\n  x\n  ```";
+    const e = load(markdown);
+    let code = 0;
+    e.state.doc.descendants((node, pos) => {
+      if (node.type.name === "codeBlock") {
+        code = pos;
+      }
+    });
+    e.commands.setTextSelection(code + 2);
+    const before = e.getMarkdown();
+
+    press(e, "Escape");
+    expect(press(e, "Tab")).toBe(false);
+    // The list's own Tab didn't nest the item either.
+    expect(e.getMarkdown()).toBe(before);
   });
 
   it("leaves Tab alone outside a code block", () => {
