@@ -39,6 +39,7 @@ describe("toolbar markdown", () => {
     ["inline code", (e) => e.commands.toggleCode(), "`text`"],
     ["heading 2", (e) => e.commands.toggleHeading({ level: 2 }), "## text"],
     ["heading 3", (e) => e.commands.toggleHeading({ level: 3 }), "### text"],
+    ["heading 4", (e) => e.commands.setHeading({ level: 4 }), "#### text"],
     ["bullet list", (e) => e.commands.toggleBulletList(), "- text"],
     ["ordered list", (e) => e.commands.toggleOrderedList(), "1. text"],
     ["quote", (e) => e.commands.toggleBlockquote(), "> text"],
@@ -54,6 +55,20 @@ describe("toolbar markdown", () => {
     ],
   ])("writes %s", (_, command, want) => {
     expect(apply(command)).toBe(want);
+  });
+
+  it("writes a divider", () => {
+    const e = load("above");
+    e.commands.focus("end");
+    e.commands.setHorizontalRule();
+    expect(e.getMarkdown().trim()).toMatch(/^above\n\n---/);
+  });
+
+  it("clears inline formatting back to plain text", () => {
+    const e = load("**~~`text`~~** and [a link](https://example.com)");
+    e.commands.selectAll();
+    e.commands.unsetAllMarks();
+    expect(e.getMarkdown().trim()).toBe("text and a link");
   });
 
   it("writes an image", () => {

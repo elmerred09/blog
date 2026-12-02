@@ -151,7 +151,8 @@ test("preview renders the body as the post page will", async ({
   await openEditor(page, "/admin/posts/new");
   await fillPost(page, { title, slug, body: "Before the code." });
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Code block" }).click();
+  await page.getByRole("button", { name: "Insert" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Code block" }).click();
   await page.keyboard.type("func main() {}");
   await page.getByRole("textbox", { name: "Code language" }).fill("go");
 
@@ -329,6 +330,63 @@ test("the toolbar stays in view at the end of a long post", async ({
     );
     expect(lineTop).toBeGreaterThanOrEqual(barBottom);
   }
+});
+
+test("the toolbar menus set a heading and insert a divider", async ({
+  page,
+}, testInfo) => {
+  const slug = uniqueSlug(testInfo, "menus");
+  await openEditor(page, "/admin/posts/new");
+  await fillPost(page, { title: `Menus ${slug}`, slug, body: "A section" });
+  const body = page.getByRole("textbox", { name: "Body" });
+
+  // From the keyboard: open with ArrowDown, move, choose with Enter.
+  const textStyle = page.getByRole("button", { name: "Text style" });
+  await textStyle.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("menuitemradio", { name: "Normal text" }),
+  ).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(body.locator("h2")).toHaveText("A section");
+  await expect(textStyle).toContainText("Heading 2");
+
+  // Escape closes a menu without choosing.
+  await textStyle.click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(textStyle).toBeFocused();
+
+  // Tab closes a menu and moves on to the next control, not back to the
+  // top of the page.
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Bold", exact: true }),
+  ).toBeFocused();
+
+  // With the mouse, typing carries on in the editor afterwards.
+  await body.getByText("A section").click();
+  await page.keyboard.press("End");
+  await page.getByRole("button", { name: "Insert" }).click();
+  await page.getByRole("menuitem", { name: "Divider" }).click();
+  await page.keyboard.type("After the divider.");
+  await expect(body.locator("hr")).toHaveCount(1);
+  await expect(body.getByText("After the divider.")).toBeVisible();
+
+  await page.getByRole("radio", { name: "Publish now" }).check();
+  await save(page, "published");
+  await page.goto(`/posts/${slug}`);
+  const article = page.getByRole("article");
+  await expect(
+    article.getByRole("heading", { level: 2, name: "A section" }),
+  ).toBeVisible();
+  await expect(article.locator("hr")).toHaveCount(1);
+  await expect(article.getByText("After the divider.")).toBeVisible();
 });
 
 test("inline code in the editor has a background and no backticks", async ({

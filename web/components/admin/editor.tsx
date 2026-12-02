@@ -4,6 +4,25 @@ import type { Editor as TiptapEditor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import {
+  Bold,
+  Code,
+  Ellipsis,
+  Image as ImageIcon,
+  Italic,
+  Link,
+  List,
+  ListOrdered,
+  Minus,
+  Plus,
+  Quote,
+  Redo2,
+  RemoveFormatting,
+  SquareCode,
+  Strikethrough,
+  Table,
+  Undo2,
+} from "lucide-react";
+import {
   useEffect,
   useRef,
   useState,
@@ -11,6 +30,7 @@ import {
   type RefObject,
 } from "react";
 
+import { ToolbarMenu } from "@/components/admin/toolbar-menu";
 import { editorExtensions } from "@/lib/admin/editor-extensions";
 import { altFromFileName, type UploadResult } from "@/lib/admin/upload";
 
@@ -24,6 +44,16 @@ type Props = {
   onChange: (markdown: string) => void;
   upload: (file: File) => Promise<UploadResult>;
 };
+
+// Toolbar icons share one size.
+const ICON = "size-4";
+
+// The text style menu shows each heading at a size like its own.
+const HEADING_PREVIEW = {
+  2: "text-lg font-semibold",
+  3: "text-base font-semibold",
+  4: "text-sm font-semibold",
+} as const;
 
 // The types internal/media accepts; the API checks them again before signing.
 const IMAGE_TYPES = "image/png,image/jpeg,image/webp,image/gif";
@@ -262,6 +292,7 @@ function Toolbar({
       code: e.isActive("code"),
       h2: e.isActive("heading", { level: 2 }),
       h3: e.isActive("heading", { level: 3 }),
+      h4: e.isActive("heading", { level: 4 }),
       bulletList: e.isActive("bulletList"),
       orderedList: e.isActive("orderedList"),
       blockquote: e.isActive("blockquote"),
@@ -291,15 +322,45 @@ function Toolbar({
     }
   }
 
+  const textStyle = state.h2
+    ? "Heading 2"
+    : state.h3
+      ? "Heading 3"
+      : state.h4
+        ? "Heading 4"
+        : "Normal text";
+
   return (
     <>
+      <ToolbarMenu
+        label="Text style"
+        kind="radio"
+        items={[
+          {
+            label: "Normal text",
+            shortcut: "Ctrl+Alt+0",
+            checked: textStyle === "Normal text",
+            onSelect: () => chain().setParagraph().run(),
+          },
+          ...([2, 3, 4] as const).map((level) => ({
+            label: `Heading ${level}`,
+            shortcut: `Ctrl+Alt+${level}`,
+            checked: textStyle === `Heading ${level}`,
+            labelClassName: HEADING_PREVIEW[level],
+            onSelect: () => chain().setHeading({ level }).run(),
+          })),
+        ]}
+      >
+        <span className="w-24 text-left">{textStyle}</span>
+      </ToolbarMenu>
+      <Separator />
       <Button
         label="Bold"
         shortcut="Ctrl+B"
         pressed={state.bold}
         onClick={() => chain().toggleBold().run()}
       >
-        <b>B</b>
+        <Bold aria-hidden className={ICON} />
       </Button>
       <Button
         label="Italic"
@@ -307,15 +368,7 @@ function Toolbar({
         pressed={state.italic}
         onClick={() => chain().toggleItalic().run()}
       >
-        <i>I</i>
-      </Button>
-      <Button
-        label="Strikethrough"
-        shortcut="Ctrl+Shift+S"
-        pressed={state.strike}
-        onClick={() => chain().toggleStrike().run()}
-      >
-        <s>S</s>
+        <Italic aria-hidden className={ICON} />
       </Button>
       <Button
         label="Inline code"
@@ -323,32 +376,36 @@ function Toolbar({
         pressed={state.code}
         onClick={() => chain().toggleCode().run()}
       >
-        <code>{"`c`"}</code>
+        <Code aria-hidden className={ICON} />
       </Button>
+      <ToolbarMenu
+        label="More formatting"
+        chevron={false}
+        items={[
+          {
+            label: "Strikethrough",
+            icon: <Strikethrough className="size-4" />,
+            shortcut: "Ctrl+Shift+S",
+            checked: state.strike,
+            onSelect: () => chain().toggleStrike().run(),
+          },
+          {
+            label: "Clear formatting",
+            icon: <RemoveFormatting className="size-4" />,
+            onSelect: () => chain().unsetAllMarks().run(),
+          },
+        ]}
+      >
+        <Ellipsis aria-hidden className={ICON} />
+      </ToolbarMenu>
       <Separator />
-      <Button
-        label="Heading 2"
-        shortcut="Ctrl+Alt+2"
-        pressed={state.h2}
-        onClick={() => chain().toggleHeading({ level: 2 }).run()}
-      >
-        H2
-      </Button>
-      <Button
-        label="Heading 3"
-        shortcut="Ctrl+Alt+3"
-        pressed={state.h3}
-        onClick={() => chain().toggleHeading({ level: 3 }).run()}
-      >
-        H3
-      </Button>
       <Button
         label="Bullet list"
         shortcut="Ctrl+Shift+8"
         pressed={state.bulletList}
         onClick={() => chain().toggleBulletList().run()}
       >
-        •
+        <List aria-hidden className={ICON} />
       </Button>
       <Button
         label="Numbered list"
@@ -356,28 +413,51 @@ function Toolbar({
         pressed={state.orderedList}
         onClick={() => chain().toggleOrderedList().run()}
       >
-        1.
-      </Button>
-      <Button
-        label="Quote"
-        shortcut="Ctrl+Shift+B"
-        pressed={state.blockquote}
-        onClick={() => chain().toggleBlockquote().run()}
-      >
-        ❝
+        <ListOrdered aria-hidden className={ICON} />
       </Button>
       <Separator />
       <Button label="Link" pressed={state.link} onClick={editLink}>
-        Link
+        <Link aria-hidden className={ICON} />
       </Button>
-      <Button
-        label="Code block"
-        shortcut="Ctrl+Alt+C"
-        pressed={state.codeBlock}
-        onClick={() => chain().toggleCodeBlock().run()}
+      <Button label="Image" onClick={() => fileInput.current?.click()}>
+        <ImageIcon aria-hidden className={ICON} />
+      </Button>
+      <ToolbarMenu
+        label="Insert"
+        items={[
+          {
+            label: "Code block",
+            icon: <SquareCode className="size-4" />,
+            shortcut: "Ctrl+Alt+C",
+            checked: state.codeBlock,
+            onSelect: () => chain().toggleCodeBlock().run(),
+          },
+          {
+            label: "Table",
+            icon: <Table className="size-4" />,
+            onSelect: () =>
+              chain()
+                .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+                .run(),
+          },
+          {
+            label: "Quote",
+            icon: <Quote className="size-4" />,
+            shortcut: "Ctrl+Shift+B",
+            checked: state.blockquote,
+            onSelect: () => chain().toggleBlockquote().run(),
+          },
+          {
+            label: "Divider",
+            icon: <Minus className="size-4" />,
+            shortcut: "---",
+            onSelect: () => chain().setHorizontalRule().run(),
+          },
+        ]}
       >
-        {"{ }"}
-      </Button>
+        <Plus aria-hidden className={ICON} />
+        Insert
+      </ToolbarMenu>
       {state.codeBlock && (
         <input
           aria-label="Code language"
@@ -394,15 +474,6 @@ function Toolbar({
           className="w-24 rounded border border-zinc-300 px-1.5 py-0.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
         />
       )}
-      <Button
-        label="Table"
-        pressed={state.table}
-        onClick={() =>
-          chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-        }
-      >
-        Table
-      </Button>
       {state.table && (
         <>
           <Button label="Add row" onClick={() => chain().addRowAfter().run()}>
@@ -431,9 +502,6 @@ function Toolbar({
           </Button>
         </>
       )}
-      <Button label="Image" onClick={() => fileInput.current?.click()}>
-        Image
-      </Button>
       {state.image && (
         <input
           aria-label="Alt text"
@@ -463,23 +531,25 @@ function Toolbar({
           }
         }}
       />
-      <Separator />
-      <Button
-        label="Undo"
-        shortcut="Ctrl+Z"
-        disabled={!state.canUndo}
-        onClick={() => chain().undo().run()}
-      >
-        ↶
-      </Button>
-      <Button
-        label="Redo"
-        shortcut="Ctrl+Shift+Z"
-        disabled={!state.canRedo}
-        onClick={() => chain().redo().run()}
-      >
-        ↷
-      </Button>
+      {/* Undo and redo sit at the far end. */}
+      <div className="ml-auto flex items-center">
+        <Button
+          label="Undo"
+          shortcut="Ctrl+Z"
+          disabled={!state.canUndo}
+          onClick={() => chain().undo().run()}
+        >
+          <Undo2 aria-hidden className={ICON} />
+        </Button>
+        <Button
+          label="Redo"
+          shortcut="Ctrl+Shift+Z"
+          disabled={!state.canRedo}
+          onClick={() => chain().redo().run()}
+        >
+          <Redo2 aria-hidden className={ICON} />
+        </Button>
+      </div>
     </>
   );
 }
@@ -510,7 +580,7 @@ function Button({
       // to focus the editor again, and a keystroke in that frame is lost.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="min-w-8 cursor-pointer rounded px-1.5 py-1 text-sm text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:aria-pressed:bg-zinc-700"
+      className="inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded px-1.5 text-sm text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:bg-zinc-200 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:aria-pressed:bg-zinc-700"
     >
       {children}
     </button>

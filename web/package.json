@@ -31,6 +31,7 @@
     "@vercel/otel": "^2.3.0",
     "better-auth": "1.7.26",
     "jose": "^6.2.18",
+    "lucide-react": "1.85.0",
     "next": "16.4.6",
     "openapi-fetch": "^0.17.0",
     "react": "19.3.1",
